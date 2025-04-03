@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Voice Memo Transcriber</title>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            background: #f9f9f9;
+            color: #222;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        h2 {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        form {
+            margin-bottom: 40px;
+        }
+
+        .memo-card {
+            background: #fff;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+            transition: box-shadow 0.2s ease;
+        }
+
+        .memo-card:hover {
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .memo-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .memo-info {
+            flex-grow: 1;
+            padding-left: 10px;
+        }
+
+        label {
+            font-weight: bold;
+        }
+
+        audio {
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        .transcript-block {
+            background: #fff;
+            border-left: 4px solid #007bff;
+            padding: 10px 15px;
+            margin-bottom: 20px;
+            white-space: pre-wrap;
+        }
+
+        .loading {
+            text-align: center;
+            font-size: 14px;
+            margin: 20px;
+            display: none;
+        }
+
+    </style>
+</head>
+<body>
+    <h2>Voice Memo Transcriber</h2>
+    <form id="transcribe-form">
+        {% for file in files %}
+            {% set existing_text = existing_transcripts.get(file[0]) %}
+            {% set has_transcript = existing_text is not none %}
+            <div class="memo-card">
+                <div class="memo-header">
+                    <input type="checkbox" name="selected_files" value="{{ file[0] }}" id="{{ file[0] }}">
+                    <div class="memo-info">
+                        <label for="{{ file[0] }}">{{ file[0] }}</label><br>
+                        <small>{{ file[1] }}</small>
+                    </div>
+                </div>
+                <audio controls preload="none">
+                    <source src="{{ url_for('serve_audio', filename=file[0]) }}" type="audio/mp4">
+                    Your browser does not support the audio element.
+                </audio>
+                {% if has_transcript %}
+                <details style="margin-top: 10px;" class="transcript-container">
+                    <summary>View existing transcript</summary>
+                    <pre style="white-space: pre-wrap;">{{ existing_text }}</pre>
+                </details>
+                {% endif %}
+            </div>
+        {% endfor %}
+        <button type="submit">Transcribe Selected</button>
+    </form>
+
+    <div class="loading" id="loading-msg">🔄 Transcribing, please wait...</div>
+
+    <script>
+    document.getElementById("transcribe-form").addEventListener("submit", async function (e) {
+        e.preventDefault();
+
+        const selected = Array.from(document.querySelectorAll("input[type=checkbox]:checked"))
+            .map(cb => cb.value);
+
+        if (selected.length === 0) {
+            alert("Please select at least one recording to transcribe.");
+            return;
+        }
+
+        const loading = document.getElementById("loading-msg");
+        loading.style.display = "block";
+
+        try {
+            const response = await fetch("/transcribe", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ selected_files: selected })
+            });
+
+            const data = await response.json();
+
+            for (const [filename, transcript] of Object.entries(data)) {
+                const checkbox = document.getElementById(filename);
+                const card = checkbox.closest(".memo-card");
+
+                let details = card.querySelector(".transcript-container");
+                if (!details) {
+                    details = document.createElement("details");
+                    details.className = "transcript-container";
+                    details.style.marginTop = "10px";
+                    details.innerHTML = `
+                        <summary>View transcript</summary>
+                        <pre style="white-space: pre-wrap;"></pre>
+                    `;
+                    card.appendChild(details);
+                }
+
+                details.querySelector("pre").textContent = transcript;
+                details.open = true;
+            }
+        } catch (err) {
+            alert("An error occurred while transcribing.");
+            console.error(err);
+        } finally {
+            loading.style.display = "none";
+        }
+    });
+    </script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Missing API Key</title>
+    <style>
+        body { font-family: sans-serif; max-width: 700px; margin: 40px auto; line-height: 1.6; }
+        code, pre { background: #f4f4f4; padding: 2px 4px; border-radius: 4px; }
+        a { color: #0645AD; }
+    </style>
+</head>
+<body>
+    <h2>OpenAI API Key Not Found</h2>
+    <p>To use this app, you need an OpenAI API key so it can access Whisper (the transcription service).</p>
+
+    <h3>How to Get an API Key</h3>
+    <ol>
+        <li>Go to the <a href="https://platform.openai.com/signup" target="_blank">OpenAI signup page</a> and create an account (or log in).</li>
+        <li>Visit the <a href="https://platform.openai.com/api-keys" target="_blank">API keys page</a>.</li>
+        <li>Click <strong>"Create new secret key"</strong> if you don't have one already.</li>
+        <li>Copy the key that looks like <code>sk-...</code></li>
+    </ol>
+
+    <h3>Set Up the Key</h3>
+    <p>Create a file in this folder named <code>.env</code> and add this line:</p>
+    <pre>OPENAI_API_KEY=sk-your-api-key-here</pre>
+
+    <p>Then restart the app with:</p>
+    <pre>source venv/bin/activate && python app.py</pre>
+
+    <p>Need help? Visit <a href="https://platform.openai.com/docs/guides/api-reference" target="_blank">OpenAI's API docs</a>.</p>
+</body>
+</html>

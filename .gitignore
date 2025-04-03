@@ -1,0 +1,26 @@
+# Local config
+.env
+config.json
+
+# Local files (transcripts, etc)
+transcripts/
+
+# Python
+*.pyc
+*.pyo
+*.pyd
+__pycache__/
+*.log
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# macOS
+.DS_Store
+
+# Editor/IDE
+.vscode/
+.idea/
+*.swp
