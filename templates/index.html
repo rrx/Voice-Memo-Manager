@@ -170,6 +170,28 @@
           max-width: 90%;
           box-shadow: 0 2px 10px rgba(0,0,0,0.2);
         }
+
+        .export-box {
+            width: 800px;
+            max-width: 90%;
+            height: 90vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #export-text {
+            flex-grow: 1;
+            resize: none;
+            font-family: monospace;
+            width: 100%;
+        }
+
+        .export-box > div:last-child {
+            margin-top: 10px;
+            text-align: right;
+        }
+
+
       </style>      
 </head>
 <body>
@@ -248,13 +270,14 @@
                                     <label for="transcript-version-{{ file[0] }}">View transcript version:</label>
                                     <select onchange="showTranscriptVersion('{{ file[0] }}', this.value)">
                                         {% for v in version_texts %}
-                                            <option value="{{ v }}">{{ v.capitalize() }}</option>
+                                            <option value="{{ v }}" {% if v == 'cleaned' %}selected{% endif %}>
+                                                {{ v.capitalize() }}
+                                            </option>
                                         {% endfor %}
-                                    </select>
-
+                                    </select>                                    
                                     <pre id="transcript-{{ safe_id }}" style="white-space: pre-wrap; margin-top: 10px;">
-                                        {{ version_texts['raw'] if 'raw' in version_texts else version_texts | first }}
-                                    </pre>
+                                        {{- version_texts['cleaned'] if 'cleaned' in version_texts else version_texts['raw'] if 'raw' in version_texts else version_texts | first -}}
+                                    </pre>                                                                        
                                 {% endif %}
 
                                 {% if 'raw' not in version_texts %}
@@ -314,15 +337,15 @@
 
     <div id="export-modal" class="hidden">
         <div class="modal-backdrop"></div>
-        <div class="modal-box">
-          <h4>Exported Transcripts</h4>
-          <textarea id="export-text" rows="15" style="width: 100%; font-family: monospace;"></textarea>
-          <div style="margin-top: 10px; text-align: right;">
-            <button onclick="copyExportText()">📋 Copy</button>
-            <button onclick="closeExportModal()">Close</button>
-          </div>
+        <div class="modal-box export-box">
+            <h4>Exported Transcripts</h4>
+            <textarea id="export-text" rows="15"></textarea>
+            <div>
+                <button onclick="copyExportText()">📋 Copy</button>
+                <button onclick="closeExportModal()">Close</button>
+            </div>
         </div>
-    </div>
+    </div>    
 
     <script>
     function safeId(str) {
@@ -354,6 +377,9 @@
                 checkbox.checked = false;
             }
         });
+
+        // Ensure sidebar updates based on visible/selected items
+        updateActionBarVisibility();
     }
 
     async function createProject(name = null) {
@@ -669,6 +695,9 @@
                     break;
             }
         });
+
+        // ✅ Update sidebar visibility based on selection
+        updateActionBarVisibility();
 
         // Reset dropdown to default
         document.getElementById("select-mode").value = "";
