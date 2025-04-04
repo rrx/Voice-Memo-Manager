@@ -1,21 +1,23 @@
-# Voice Memo Transcriber
+# 🎙️ Voice Memo Transcriber
 
-A clean, web-based tool for macOS users to organize and transcribe voice memos using OpenAI's Whisper and GPT models.
+This app helps you turn iOS Voice Memos into clean, readable transcripts using OpenAI's Whisper and GPT models.
 
 ## ✨ Features
 
 - 🎙 Lists and previews all `.m4a` voice memos from macOS Voice Memos
 - ✅ Select files to transcribe using a web UI
-- 🧠 Transcribes audio using OpenAI Whisper (`whisper-1`)
-- 🧼 Automatically generates a **cleaned transcript** using GPT
+- ✨ Transcribes selected audio files using OpenAI Whisper
+- 🧼 Automatically generates a cleaned version of each transcript using GPT-4
+- 🗣️ Optionally generates a speaker-attributed version (currently using a simple heuristic, and disabled because it's not very good)
 - 📄 Saves multiple transcript versions per memo:
   - `raw`: Original Whisper output
   - `cleaned`: GPT-enhanced grammar/punctuation
-  - `speakers`: Speaker-attributed version (coming soon)
+  - `speakers`: Speaker-attributed version (disabled)
   - `prompt-*`: Custom prompted versions (planned)
 - 📁 Assign memos to **projects** (groupings) for organization
 - 🔊 Audio playback directly in the browser
 - ⚡ Uses `.env` for secure, local API key storage
+- 📤 Export cleaned transcripts of selected memos to a single, copyable text output
 
 ## 🛠 Requirements
 
@@ -48,23 +50,39 @@ A clean, web-based tool for macOS users to organize and transcribe voice memos u
 
 5. Open your browser at: [http://localhost:5000](http://localhost:5000)
 
-## 📁 How It Works
+## ✨ How It Works
 
 The app scans your macOS Voice Memos folder and displays your recordings in a clean interface. You can:
 
 - ✅ Select recordings to transcribe
-- 🧠 Automatically get raw + cleaned transcripts
-- 🔁 Add files to named projects for organization
+- 📝 Automatically get raw + cleaned transcripts
+- 🗂️ Add files to named projects for organization
 - 🔍 View and switch between available transcript versions
+- 📤 Export transcripts as copyable text to use elsewhere
 
-### Transcript versions are saved in `transcripts/` as:
+## 📁 Transcripts
 
-```
-filename.raw.txt
-filename.cleaned.txt
-filename.speakers.txt (optional)
-filename.prompt-[slug].txt (future)
-```
+Each transcript is saved as `.txt` files in the `transcripts/` directory. Possible versions:
+
+- `filename.raw.txt` – Raw Whisper output (basic formatting only)
+- `filename.cleaned.txt` – GPT-4 cleaned output
+- `filename.speakers.txt` – Speaker-attributed version (optional)
+- `filename.prompt-custom.txt` – Custom prompt outputs (coming soon)
+
+## 🗂️ Organizing Memos
+
+You can create and assign projects to your memos. Files can be added to projects individually or in bulk. An "Uncategorized" section is shown by default for unassigned files.
+
+Project data is saved in `projects.json`.
+
+## 📤 Exporting
+
+You can select any number of memos and click **Export Selected**. This will:
+
+- Gather the cleaned transcript of each selected memo
+- Sort them by date (oldest to newest)
+- Combine them into a single text block
+- Open a modal where you can copy the entire export for use elsewhere
 
 ## 🧠 Assistant Instructions in Memos
 
@@ -87,7 +105,7 @@ If `ASSISTANT_NAME` is not set, the cleaner behaves as usual.
 - Your API key is stored **locally** in `.env`
 - `.env` is ignored by Git via `.gitignore`
 
-## 🗣 Speaker Diarization (Planned)
+## 🗣 Speaker Diarization (Disabled)
 
 Right now, speaker-attributed transcripts use a simple pause-based heuristic, which is limited in accuracy.
 
@@ -98,6 +116,12 @@ Right now, speaker-attributed transcripts use a simple pause-based heuristic, wh
 - Hosted APIs like AssemblyAI or Deepgram with native speaker support
 
 The button for generating speaker transcripts is currently **commented out** in the UI, pending these improvements.
+
+## ⚠️ Known Limitations
+
+- Transcripts are only as accurate as Whisper + GPT can infer.
+- Lines like “Cheshire, remind me…” require the assistant awareness mode to be enabled for best results.
+- Speaker attribution is currently based on pauses between segments — diarization support (e.g. WhisperX, pyannote) is planned for later.
 
 ## 🙌 Built With
 
