@@ -7,18 +7,81 @@
             font-family: system-ui, sans-serif;
             background: #f9f9f9;
             color: #222;
-            max-width: 800px;
-            margin: 40px auto;
-            padding: 0 20px;
+            margin: 0;
+            display: flex;
+        }
+
+        .main-container {
+            display: flex;
+            width: 100%;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 220px;
+            background: #fff;
+            border-right: 1px solid #ddd;
+            padding: 20px;
+            height: 100vh;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .content {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 30px 40px;
+        }
+
+        .action-bar {
+            width: 220px;
+            background: #fff;
+            border-left: 1px solid #ddd;
+            padding: 20px;
+            height: 100vh;
+            overflow-y: auto;
+            flex-shrink: 0;
+            position: sticky;
+            top: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .sidebar h3 {
+            margin-top: 0;
+            font-size: 16px;
+        }
+
+        .project-list {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .project-list li {
+            margin: 6px 0;
+            cursor: pointer;
+            color: #007bff;
+        }
+
+        .project-list li:hover {
+            text-decoration: underline;
+        }
+
+        .project-list .active {
+            font-weight: bold;
+            color: #0056b3;
+        }
+
+        .content {
+            flex-grow: 1;
+            padding: 30px 40px;
         }
 
         h2 {
-            text-align: center;
+            margin-top: 0;
             margin-bottom: 30px;
-        }
-
-        form {
-            margin-bottom: 40px;
         }
 
         .memo-card {
@@ -27,11 +90,6 @@
             padding: 16px;
             margin-bottom: 20px;
             box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
-            transition: box-shadow 0.2s ease;
-        }
-
-        .memo-card:hover {
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
         }
 
         .memo-header {
@@ -70,12 +128,16 @@
             background: #0056b3;
         }
 
-        .transcript-block {
-            background: #fff;
-            border-left: 4px solid #007bff;
-            padding: 10px 15px;
-            margin-bottom: 20px;
-            white-space: pre-wrap;
+        .project-select {
+            margin-top: 10px;
+        }
+
+        .transcript-container {
+            margin-top: 10px;
+        }
+
+        .hidden {
+            display: none;
         }
 
         .loading {
@@ -85,40 +147,520 @@
             display: none;
         }
 
+        #project-modal {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-backdrop {
+            position: absolute;
+            width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            top: 0; left: 0;
+        }
+
+        .modal-box {
+            position: relative;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            z-index: 1001;
+            width: 300px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
     </style>
 </head>
 <body>
-    <h2>Voice Memo Transcriber</h2>
-    <form id="transcribe-form">
-        {% for file in files %}
-            {% set existing_text = existing_transcripts.get(file[0]) %}
-            {% set has_transcript = existing_text is not none %}
-            <div class="memo-card">
-                <div class="memo-header">
-                    <input type="checkbox" name="selected_files" value="{{ file[0] }}" id="{{ file[0] }}">
-                    <div class="memo-info">
-                        <label for="{{ file[0] }}">{{ file[0] }}</label><br>
-                        <small>{{ file[1] }}</small>
-                    </div>
-                </div>
-                <audio controls preload="none">
-                    <source src="{{ url_for('serve_audio', filename=file[0]) }}" type="audio/mp4">
-                    Your browser does not support the audio element.
-                </audio>
-                {% if has_transcript %}
-                <details style="margin-top: 10px;" class="transcript-container">
-                    <summary>View existing transcript</summary>
-                    <pre style="white-space: pre-wrap;">{{ existing_text }}</pre>
-                </details>
-                {% endif %}
-            </div>
-        {% endfor %}
-        <button type="submit">Transcribe Selected</button>
-    </form>
+    <div class="main-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <h3>Projects</h3>
+            <ul class="project-list" id="project-list">
+                <li class="active" onclick="filterProject('all')">All</li>
+                <li onclick="filterProject('Uncategorized')">Uncategorized</li>
+                {% for p in all_projects %}
+                    <li onclick="filterProject('{{ p }}')">{{ p }}</li>
+                {% endfor %}
+            </ul>
+            <button onclick="createProject()" style="margin-top: 20px; width: 100%;">+ New Project</button>
+        </div>
 
-    <div class="loading" id="loading-msg">🔄 Transcribing, please wait...</div>
+        <!-- Main content -->
+        <div class="content">
+            <h2>Voice Memo Organizer</h2>
+
+            <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+                <label for="select-mode"><strong>Select:</strong></label>
+                <select id="select-mode" onchange="handleSelectionMode(this.value)">
+                    <option value="">-- Choose --</option>
+                    <option value="all">All</option>
+                    <option value="none">None</option>
+                    <option value="no-transcript">Without Transcript</option>
+                    <option value="no-cleaned">Without Cleaned</option>
+                </select>
+            </div>            
+
+            <form id="transcribe-form">
+                {% for project, files in project_groups.items() %}
+                    {% for file in files %}
+                        {% set filename = file[0] %}
+                        {% set safe_id = file[0] | replace(' ', '_') | replace('.', '_') %}
+                        {% set existing_text = existing_transcripts.get(filename) %}
+                        <div class="memo-card" data-project="{{ project }}">
+                            <div class="memo-header">
+                                <input type="checkbox" name="selected_files" value="{{ filename }}" id="{{ filename }}">
+                                <div class="memo-info">
+                                    <label for="{{ filename }}">{{ filename }}</label><br>
+                                    <small title="{{ file[1].isoformat() }}">
+                                        {{ file[1].strftime('%B %-d, %Y at %-I:%M %p') }}
+                                    </small>                                    
+                                </div>
+                            </div>
+                            <audio controls preload="none">
+                                <source src="{{ url_for('serve_audio', filename=filename) }}" type="audio/mp4">
+                                Your browser does not support the audio element.
+                            </audio>
+
+                            <div class="project-select">
+                                <label for="project-{{ filename }}">Project:</label>
+                                <select onchange="setProject('{{ filename }}', this)" id="project-{{ filename }}">
+                                    <option value="Uncategorized">Uncategorized</option>
+                                    {% for p in all_projects %}
+                                        <option value="{{ p }}" {% if p == project %}selected{% endif %}>{{ p }}</option>
+                                    {% endfor %}
+                                    <option value="__new__">+ New project...</option>
+                                </select>
+                            </div>
+
+                            {% set versions = ['raw', 'cleaned', 'speakers'] %}
+                            {% set version_texts = {} %}
+                            {% for v in versions %}
+                            {% set file_path = 'transcripts/' + file[0] + '.' + v + '.txt' %}
+                            {% if file_path in existing_transcripts %}
+                                {% set _ = version_texts.update({v: existing_transcripts[file_path]}) %}
+                            {% endif %}
+                            {% endfor %}
+
+                            <div class="transcript-container" data-filename="{{ file[0] }}">
+                                {% if version_texts %}
+                                    <label for="transcript-version-{{ file[0] }}">View transcript version:</label>
+                                    <select onchange="showTranscriptVersion('{{ file[0] }}', this.value)">
+                                        {% for v in version_texts %}
+                                            <option value="{{ v }}">{{ v.capitalize() }}</option>
+                                        {% endfor %}
+                                    </select>
+
+                                    <pre id="transcript-{{ safe_id }}" style="white-space: pre-wrap; margin-top: 10px;">
+                                        {{ version_texts['raw'] if 'raw' in version_texts else version_texts | first }}
+                                    </pre>
+                                {% endif %}
+
+                                {% if 'raw' not in version_texts %}
+                                    <button onclick="generateTranscript('{{ file[0] }}')">Generate Transcript</button>
+                                {% elif 'cleaned' not in version_texts %}
+                                    <button onclick="generateCleaned('{{ file[0] }}')">Generate Cleaned</button>
+                                {% endif %}
+
+                                {# 
+                                    {% if 'raw' in version_texts and 'speakers' not in version_texts %}
+                                        <!-- 
+                                            Speaker attribution is currently done using a basic heuristic (alternate speaker after 1s pause).
+                                            This is not very accurate. For future improvement, use a diarization model like:
+                                              - pyannote-audio (best open-source option)
+                                              - WhisperX (wrapper that adds diarization)
+                                              - AssemblyAI or Deepgram (APIs with speaker support)
+                                            Then re-enable the button below.
+                                        -->
+                                        <!-- <button onclick="generateSpeakers('{{ file[0] }}')">Generate Speaker Version</button> -->
+                                    {% endif %}
+                                #}
+                            </div>
+
+                        </div>
+                    {% endfor %}
+                {% endfor %}
+            </form>
+        </div>
+
+        <div class="action-bar">
+            <button type="submit" form="transcribe-form">Transcribe Selected</button>
+            <div class="loading" id="loading-msg">🔄 Transcribing, please wait...</div>
+            <button type="button" onclick="assignSelectedToProject()">Add to Project</button>
+        </div>
+    </div>
+    <div id="project-modal" style="display: none;">
+        <div class="modal-backdrop"></div>
+        <div class="modal-box">
+            <h4>Select or Create a Project</h4>
+            <label for="project-select">Choose existing:</label><br>
+            <select id="project-select">
+            <option value="">-- Select a project --</option>
+            {% for p in all_projects %}
+                <option value="{{ p }}">{{ p }}</option>
+            {% endfor %}
+            </select><br><br>
+        
+            <label for="project-new">Or create new:</label><br>
+            <input type="text" id="project-new" placeholder="New project name"><br><br>
+        
+            <button onclick="confirmProjectAssignment()">Assign</button>
+            <button onclick="closeProjectModal()">Cancel</button>
+        </div>
+    </div>      
 
     <script>
+    function safeId(str) {
+        return str.replace(/[^a-zA-Z0-9-_]/g, "_");
+    }
+
+    function filterProject(project, keepSelected = []) {
+        // Save project to localStorage
+        localStorage.setItem("selectedProject", project);
+
+        // Update sidebar selection
+        document.querySelectorAll("#project-list li").forEach(li => {
+            li.classList.remove("active");
+            if (li.textContent === project || (project === "all" && li.textContent === "All")) {
+                li.classList.add("active");
+            }
+        });
+
+        document.querySelectorAll(".memo-card").forEach(card => {
+            const filename = card.querySelector("input[type=checkbox]").value;
+            const p = card.getAttribute("data-project");
+            const checkbox = card.querySelector("input[type=checkbox]");
+
+            if (project === "all" || p === project) {
+                card.classList.remove("hidden");
+                checkbox.checked = keepSelected.includes(filename);
+            } else {
+                card.classList.add("hidden");
+                checkbox.checked = false;
+            }
+        });
+    }
+
+    async function createProject(name = null) {
+        if (!name) {
+            name = prompt("Enter new project name:");
+        }
+        if (!name) return;
+
+        const res = await fetch("/create_project", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ project: name })
+        });
+
+        if (!res.ok) {
+            alert("Failed to create project");
+            return;
+        }
+
+        // Add to all dropdowns
+        document.querySelectorAll("select").forEach(select => {
+            const exists = Array.from(select.options).some(opt => opt.value === name);
+            if (!exists) {
+                const opt = document.createElement("option");
+                opt.value = name;
+                opt.textContent = name;
+                select.insertBefore(opt, select.querySelector("option[value='__new__']"));
+                sortSelectOptions(select);
+            }
+        });
+
+        // Add to sidebar
+        const li = document.createElement("li");
+        li.textContent = name;
+        li.onclick = () => filterProject(name);
+        document.getElementById("project-list").appendChild(li);
+    }
+
+
+    function setProject(filename, selectEl) {
+        const selected = selectEl.value;
+        if (selected === "__new__") {
+            const newName = prompt("Enter new project name:");
+            if (!newName) {
+                selectEl.value = "Uncategorized";
+                return;
+            }
+
+            // Add new project to dropdowns and sidebar
+            createProject(newName);
+            selectEl.value = newName;
+        }
+
+        fetch("/set_project", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filename, project: selectEl.value })
+        }).catch(err => {
+            alert("Failed to set project.");
+            console.error(err);
+        });
+
+        // Update card's project attribute (for filtering)
+        selectEl.closest(".memo-card").setAttribute("data-project", selectEl.value);
+    }
+
+    let selectedFilesToAssign = [];
+
+    function assignSelectedToProject() {
+        const selected = Array.from(document.querySelectorAll("input[type=checkbox]:checked"))
+            .map(cb => cb.value);
+
+        if (selected.length === 0) {
+            alert("Please select at least one memo.");
+            return;
+        }
+
+        selectedFilesToAssign = selected;
+        document.getElementById("project-modal").style.display = "flex";
+    }
+
+    function closeProjectModal() {
+        document.getElementById("project-modal").style.display = "none";
+        document.getElementById("project-select").value = "";
+        document.getElementById("project-new").value = "";
+    }
+
+    async function confirmProjectAssignment() {
+        const dropdown = document.getElementById("project-select");
+        const textInput = document.getElementById("project-new");
+        let project = textInput.value.trim() || dropdown.value;
+
+        if (!project) {
+            alert("Please select or enter a project name.");
+            return;
+        }
+
+        const res = await fetch("/assign_to_project", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ project, files: selectedFilesToAssign })
+        });
+
+        if (!res.ok) {
+            alert("Failed to assign project.");
+            return;
+        }
+
+        selectedFilesToAssign.forEach(filename => {
+            const card = document.getElementById(filename).closest(".memo-card");
+            const select = card.querySelector("select");
+            let exists = Array.from(select.options).some(opt => opt.value === project);
+            if (!exists) {
+                const opt = document.createElement("option");
+                opt.value = project;
+                opt.textContent = project;
+
+                // Keep "+ New project..." at the bottom
+                const newOpt = select.querySelector("option[value='__new__']");
+                select.insertBefore(opt, newOpt);
+            }
+            select.value = project;
+            card.setAttribute("data-project", project);
+        });
+
+        // Add to sidebar if needed
+        const sidebar = document.getElementById("project-list");
+        let existingSidebarItem = [...sidebar.children].find(li => li.textContent === project);
+
+        if (!existingSidebarItem) {
+            const li = document.createElement("li");
+            li.textContent = project;
+            li.onclick = () => filterProject(project);
+            sidebar.appendChild(li);
+            existingSidebarItem = li;
+        }
+
+        filterProject(project, selectedFilesToAssign);
+
+        closeProjectModal();
+    }
+
+    function sortSelectOptions(select) {
+        const options = [...select.options].filter(opt => opt.value !== "__new__");
+        options.sort((a, b) => a.text.localeCompare(b.text));
+
+        const newOpt = select.querySelector("option[value='__new__']");
+        select.innerHTML = "";
+
+        options.forEach(opt => select.appendChild(opt));
+        if (newOpt) select.appendChild(newOpt);
+    }
+
+    function selectVisible(select = true) {
+        document.querySelectorAll(".memo-card:not(.hidden) input[type=checkbox]").forEach(cb => {
+            cb.checked = select;
+        });
+    }
+
+    function showTranscriptVersion(filename, version) {
+        fetch(`/get_transcript_version/${filename}/${version}`)
+            .then(res => res.ok ? res.text() : "Error loading transcript.")
+            .then(text => {
+                const id = safeId(filename);
+                const container = document.querySelector(`[data-filename="${filename}"]`);
+                const pre = container.querySelector(`#transcript-${id}`);
+                if (pre) pre.textContent = text;
+            });
+    }
+
+
+    async function generateTranscript(filename) {
+        const container = document.querySelector(`[data-filename="${filename}"]`);
+        const button = container.querySelector("button");
+        button.textContent = "Transcribing...";
+        button.disabled = true;
+
+        const res = await fetch("/transcribe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ selected_files: [filename] })
+        });
+
+        if (!res.ok) {
+            button.textContent = "Try again";
+            button.disabled = false;
+            alert("Failed to transcribe.");
+            return;
+        }
+
+        const data = await res.json();
+        updateTranscriptUI(container, filename, data[filename]);
+    }
+
+    async function generateCleaned(filename) {
+        const container = document.querySelector(`[data-filename="${filename}"]`);
+        const button = container.querySelector("button[onclick^='generateCleaned']");
+        button.textContent = "Cleaning...";
+        button.disabled = true;
+
+        try {
+            const res = await fetch(`/generate_cleaned/${filename}`, { method: "POST" });
+            if (!res.ok) throw new Error("Failed to clean transcript.");
+            const cleaned = await res.text();
+
+            // Use the shared update function to refresh UI
+            updateTranscriptUI(container, filename, { cleaned });
+
+        } catch (err) {
+            alert(err.message);
+            button.textContent = "Try Again";
+            button.disabled = false;
+        }
+    }
+
+    async function generateSpeakers(filename) {
+        const button = document.querySelector(`[data-filename="${filename}"] button`);
+        button.disabled = true;
+        button.textContent = "Generating...";
+
+        const res = await fetch(`/generate_speakers/${filename}`, { method: "POST" });
+        if (!res.ok) {
+            alert("Error generating speaker version.");
+            button.textContent = "Try again";
+            button.disabled = false;
+            return;
+        }
+
+        const text = await res.text();
+        const container = document.querySelector(`[data-filename="${filename}"]`);
+        const pre = container.querySelector("pre");
+        pre.textContent = text;
+
+        // Add speaker option if needed
+        const select = container.querySelector("select");
+        const option = document.createElement("option");
+        option.value = "speakers";
+        option.textContent = "Speakers";
+        select.appendChild(option);
+        select.value = "speakers";
+
+        button.remove();
+    }
+
+    function updateTranscriptUI(container, filename, versions) {
+        // Get or create the <select>
+        let select = container.querySelector("select");
+        if (!select) {
+            select = document.createElement("select");
+            select.setAttribute("onchange", `showTranscriptVersion('${filename}', this.value)`);
+            select.style.marginTop = "10px";
+            container.insertBefore(select, container.firstChild); // Insert at top
+        }
+
+        // Get or create the <pre>
+        const id = safeId(filename);
+        let pre = container.querySelector(`#transcript-${id}`);
+        if (!pre) {
+            pre = document.createElement("pre");
+            pre.id = `transcript-${id}`;
+            pre.style.whiteSpace = "pre-wrap";
+            pre.style.marginTop = "10px";
+            container.appendChild(pre);
+        }
+
+        // Add any new versions to the dropdown and show the latest one
+        Object.entries(versions).forEach(([version, text]) => {
+            const existing = Array.from(select.options).map(opt => opt.value);
+            if (!existing.includes(version)) {
+                const opt = document.createElement("option");
+                opt.value = version;
+                opt.textContent = version.charAt(0).toUpperCase() + version.slice(1);
+                select.appendChild(opt);
+            }
+
+            // Always update the preview with the latest version (last in loop)
+            select.value = version;
+            pre.textContent = text;
+        });
+
+        container.querySelectorAll("button").forEach(btn => {
+            const fn = btn.getAttribute("onclick");
+            if (
+                (fn && fn.startsWith("generateTranscript") && versions.raw) ||
+                (fn && fn.startsWith("generateCleaned") && versions.cleaned) ||
+                (fn && fn.startsWith("generateSpeakers") && versions.speakers)
+            ) {
+                btn.remove();
+            }
+        });
+    }
+
+    function handleSelectionMode(mode) {
+        document.querySelectorAll(".memo-card:not(.hidden)").forEach(card => {
+            const checkbox = card.querySelector("input[type=checkbox]");
+            const container = card.querySelector(".transcript-container");
+
+            switch (mode) {
+                case "all":
+                    checkbox.checked = true;
+                    break;
+                case "none":
+                    checkbox.checked = false;
+                    break;
+                case "no-transcript":
+                    checkbox.checked = !container.querySelector("pre");
+                    break;
+                case "no-cleaned":
+                    const select = container.querySelector("select");
+                    checkbox.checked = !Array.from(select?.options || []).some(opt => opt.value === "cleaned");
+                    break;
+            }
+        });
+
+        // Reset dropdown to default
+        document.getElementById("select-mode").value = "";
+    }
+
     document.getElementById("transcribe-form").addEventListener("submit", async function (e) {
         e.preventDefault();
 
@@ -150,7 +692,6 @@
                 if (!details) {
                     details = document.createElement("details");
                     details.className = "transcript-container";
-                    details.style.marginTop = "10px";
                     details.innerHTML = `
                         <summary>View transcript</summary>
                         <pre style="white-space: pre-wrap;"></pre>
@@ -158,7 +699,7 @@
                     card.appendChild(details);
                 }
 
-                details.querySelector("pre").textContent = transcript;
+                details.querySelector("pre").textContent = transcript.raw || transcript.cleaned || "No transcript.";
                 details.open = true;
             }
         } catch (err) {
@@ -168,6 +709,9 @@
             loading.style.display = "none";
         }
     });
+
+    const savedProject = localStorage.getItem("selectedProject") || "all";
+    filterProject(savedProject);
     </script>
 </body>
 </html>

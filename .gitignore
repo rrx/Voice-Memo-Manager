@@ -4,6 +4,7 @@ config.json
 
 # Local files (transcripts, etc)
 transcripts/
+projects.json
 
 # Python
 *.pyc
