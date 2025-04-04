@@ -211,7 +211,7 @@
 
         <!-- Main content -->
         <div class="content">
-            <h2>Voice Memo Organizer</h2>
+            <h2 id="memo-header">All Memos</h2>
 
             <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
                 <label for="select-mode"><strong>Select:</strong></label>
@@ -355,6 +355,16 @@
     function filterProject(project, keepSelected = []) {
         // Save project to localStorage
         localStorage.setItem("selectedProject", project);
+
+        // Update header
+        const header = document.getElementById("memo-header");
+        if (project === "all") {
+            header.textContent = "All Memos";
+        } else if (project === "Uncategorized") {
+            header.textContent = "Uncategorized";
+        } else {
+            header.textContent = project;
+        }
 
         // Update sidebar selection
         document.querySelectorAll("#project-list li").forEach(li => {
