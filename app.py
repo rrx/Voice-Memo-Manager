@@ -8,6 +8,7 @@ from openai import OpenAI
 app = Flask(__name__)
 
 load_dotenv()
+ASSISTANT_NAME = os.getenv("ASSISTANT_NAME")
 RECORDINGS_DIR = Path.home() / "Library/Group Containers/group.com.apple.VoiceMemos.shared/Recordings"
 TRANSCRIPTS_DIR = Path("transcripts")
 TRANSCRIPTS_DIR.mkdir(exist_ok=True)
@@ -83,56 +84,6 @@ def index():
 @app.route("/audio/<path:filename>")
 def serve_audio(filename):
     return send_from_directory(RECORDINGS_DIR, filename)
-
-@app.route("/transcribe", methods=["POST"])
-def transcribe():
-    api_key = os.getenv("OPENAI_API_KEY")
-    if not api_key:
-        return jsonify({"error": "Missing API key"}), 400
-
-    client = OpenAI(api_key=api_key)
-    selected_files = request.json.get("selected_files", [])
-    transcripts = {}
-
-    for filename in selected_files:
-        filepath = RECORDINGS_DIR / filename
-
-        try:
-            # 1. Transcribe with Whisper
-            with open(filepath, "rb") as audio_file:
-                whisper_result = client.audio.transcriptions.create(
-                    model="whisper-1",
-                    file=audio_file,
-                    response_format="text"
-                )
-
-            raw_path = TRANSCRIPTS_DIR / f"{filename}.raw.txt"
-            with open(raw_path, "w") as f:
-                f.write(whisper_result)
-
-            transcripts[filename] = {"raw": whisper_result}
-
-            # 2. Cleaned version with GPT
-            chat = client.chat.completions.create(
-                model="gpt-4",  # use gpt-3.5-turbo if you prefer
-                messages=[
-                    {"role": "system", "content": "You are a helpful assistant who cleans up transcripts."},
-                    {"role": "user", "content": f"Please clean up the grammar, punctuation, and sentence structure of the following transcript. Do not alter the meaning.\n\n{whisper_result}"}
-                ],
-                temperature=0.3
-            )
-
-            cleaned_text = chat.choices[0].message.content.strip()
-            cleaned_path = TRANSCRIPTS_DIR / f"{filename}.cleaned.txt"
-            with open(cleaned_path, "w") as f:
-                f.write(cleaned_text)
-
-            transcripts[filename]["cleaned"] = cleaned_text
-
-        except Exception as e:
-            transcripts[filename] = {"error": str(e)}
-
-    return jsonify(transcripts)
 
 @app.route("/set_project", methods=["POST"])
 def set_project():
@@ -212,6 +163,77 @@ def get_transcript_version(filename, version):
         return "Transcript not available.", 404
     return path.read_text()
 
+def generate_cleaned_transcript(client, filename: str, raw_text: str) -> str:
+    """Cleans up a raw transcript using GPT, optionally handling assistant instructions."""
+    cleaning_prompt = (
+        "Please clean up the grammar, punctuation, and sentence structure of the following transcript. "
+        "Do not alter the meaning."
+    )
+
+    if ASSISTANT_NAME:
+        cleaning_prompt += (
+            f" If any line in the transcript explicitly begins with '{ASSISTANT_NAME},' treat it as a note addressed to the assistant. "
+            f"Only act on such lines if they exist. Do not invent or assume the assistant is being addressed unless such lines are present. "
+            f"Do not add '{ASSISTANT_NAME}' to the output unless it was in the original input."
+        )
+
+    cleaning_prompt += f"\n\n{raw_text}"
+
+    chat = client.chat.completions.create(
+        model="gpt-4",
+        messages=[
+            {"role": "system", "content": "You are a helpful assistant who cleans up transcripts."},
+            {"role": "user", "content": cleaning_prompt}
+        ],
+        temperature=0.3
+    )
+
+    cleaned_text = chat.choices[0].message.content.strip()
+
+    # Save cleaned transcript
+    cleaned_path = TRANSCRIPTS_DIR / f"{filename}.cleaned.txt"
+    with open(cleaned_path, "w") as f:
+        f.write(cleaned_text)
+
+    return cleaned_text
+
+@app.route("/transcribe", methods=["POST"])
+def transcribe():
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        return jsonify({"error": "Missing API key"}), 400
+
+    client = OpenAI(api_key=api_key)
+    selected_files = request.json.get("selected_files", [])
+    transcripts = {}
+
+    for filename in selected_files:
+        filepath = RECORDINGS_DIR / filename
+
+        try:
+            # 1. Transcribe with Whisper
+            with open(filepath, "rb") as audio_file:
+                whisper_result = client.audio.transcriptions.create(
+                    model="whisper-1",
+                    file=audio_file,
+                    response_format="text"
+                )
+
+            raw_path = TRANSCRIPTS_DIR / f"{filename}.raw.txt"
+            with open(raw_path, "w") as f:
+                f.write(whisper_result)
+
+            transcripts[filename] = {"raw": whisper_result}
+
+            # 2. Cleaned version with GPT
+            cleaned_text = generate_cleaned_transcript(client, filename, whisper_result)
+            transcripts[filename]["cleaned"] = cleaned_text
+
+        except Exception as e:
+            transcripts[filename] = {"error": str(e)}
+
+    return jsonify(transcripts)
+
 @app.route("/generate_cleaned/<filename>", methods=["POST"])
 def generate_cleaned(filename):
     api_key = os.getenv("OPENAI_API_KEY")
@@ -222,21 +244,7 @@ def generate_cleaned(filename):
         return "Raw transcript missing", 400
 
     raw_text = raw_path.read_text()
-
-    chat = client.chat.completions.create(
-        model="gpt-4",
-        messages=[
-            {"role": "system", "content": "You are a helpful assistant who cleans up transcripts."},
-            {"role": "user", "content": f"Please clean up the grammar, punctuation, and sentence structure of the following transcript. Do not alter the meaning.\n\n{raw_text}"}
-        ],
-        temperature=0.3
-    )
-
-    cleaned = chat.choices[0].message.content.strip()
-    cleaned_path = TRANSCRIPTS_DIR / f"{filename}.cleaned.txt"
-    with open(cleaned_path, "w") as f:
-        f.write(cleaned)
-
+    cleaned = generate_cleaned_transcript(client, filename, raw_text)
     return cleaned
 
 @app.route("/generate_speakers/<filename>", methods=["POST"])

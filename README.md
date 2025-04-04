@@ -66,6 +66,27 @@ filename.speakers.txt (optional)
 filename.prompt-[slug].txt (future)
 ```
 
+## 🧠 Assistant Instructions in Memos
+
+If you sometimes address your AI assistant by name (e.g. "Cheshire, remind me to..." or "Cheshire, make a note..."), you can tell the app to recognize those instructions during cleaning.
+
+To enable this:
+
+1. Add your assistant name to `.env`:
+
+```
+ASSISTANT_NAME=Cheshire
+```
+
+2. The cleaner will then treat lines beginning with `Cheshire,` as **meta-instructions** — not part of the spoken transcript — and will preserve them clearly, without misinterpreting them as part of the dialogue.
+
+If `ASSISTANT_NAME` is not set, the cleaner behaves as usual.
+
+## 🔒 Security
+
+- Your API key is stored **locally** in `.env`
+- `.env` is ignored by Git via `.gitignore`
+
 ## 🗣 Speaker Diarization (Planned)
 
 Right now, speaker-attributed transcripts use a simple pause-based heuristic, which is limited in accuracy.
@@ -77,11 +98,6 @@ Right now, speaker-attributed transcripts use a simple pause-based heuristic, wh
 - Hosted APIs like AssemblyAI or Deepgram with native speaker support
 
 The button for generating speaker transcripts is currently **commented out** in the UI, pending these improvements.
-
-## 🔒 Security
-
-- Your API key is stored **locally** in `.env`
-- `.env` is ignored by Git via `.gitignore`
 
 ## 🙌 Built With
 
