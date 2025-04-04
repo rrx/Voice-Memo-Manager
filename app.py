@@ -164,33 +164,33 @@ def get_transcript_version(filename, version):
     return path.read_text()
 
 def generate_cleaned_transcript(client, filename: str, raw_text: str) -> str:
-    """Cleans up a raw transcript using GPT, optionally handling assistant instructions."""
+    """Cleans up a raw transcript using GPT, with special handling for assistant instructions if applicable."""
     cleaning_prompt = (
         "Please clean up the grammar, punctuation, and sentence structure of the following transcript. "
-        "Do not alter the meaning."
+        "Do not alter the meaning or add your own content."
     )
 
     if ASSISTANT_NAME:
         cleaning_prompt += (
-            f" If any line in the transcript explicitly begins with '{ASSISTANT_NAME},' treat it as a note addressed to the assistant. "
-            f"Only act on such lines if they exist. Do not invent or assume the assistant is being addressed unless such lines are present. "
-            f"Do not add '{ASSISTANT_NAME}' to the output unless it was in the original input."
+            f" If the name '{ASSISTANT_NAME}' appears in the transcript, treat it as a directive to the assistant. "
+            f"Preserve such lines in the cleaned transcript as-is, prefixed by '{ASSISTANT_NAME}:'. "
+            f"Do not assume '{ASSISTANT_NAME}' refers to another person or speaker. "
+            f"Do not paraphrase or reword these lines. "
+            f"If the grammar is ambiguous, err on the side of treating the instruction as a note to the assistant."
         )
-
-    cleaning_prompt += f"\n\n{raw_text}"
 
     chat = client.chat.completions.create(
         model="gpt-4",
         messages=[
             {"role": "system", "content": "You are a helpful assistant who cleans up transcripts."},
-            {"role": "user", "content": cleaning_prompt}
+            {"role": "user", "content": cleaning_prompt},
+            {"role": "user", "content": raw_text}
         ],
         temperature=0.3
     )
 
     cleaned_text = chat.choices[0].message.content.strip()
 
-    # Save cleaned transcript
     cleaned_path = TRANSCRIPTS_DIR / f"{filename}.cleaned.txt"
     with open(cleaned_path, "w") as f:
         f.write(cleaned_text)
