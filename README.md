@@ -1,4 +1,4 @@
-# 🎙️ Voice Memo Transcriber
+# 🎙️ Voice Memo Manager
 
 This app helps you turn iOS Voice Memos into clean, readable transcripts using OpenAI's Whisper and GPT models.
 
