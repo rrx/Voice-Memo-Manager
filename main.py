@@ -28,6 +28,40 @@ def create_connection(db_file):
     return conn
 
 
+def extract_transcription(m4a_path):
+    """
+    Extract transcription text embedded in Voice Memos m4a files (tsrp atom).
+    :param m4a_path: path to the m4a file
+    :return: transcription string, or None if not found
+    """
+    try:
+        import json
+        with open(m4a_path, 'rb') as f:
+            data = f.read()
+        idx = data.find(b'tsrp')
+        if idx < 0:
+            return None
+        json_bytes = data[idx + 4:]
+        depth = 0
+        for i, b in enumerate(json_bytes):
+            if b == ord('{'):
+                depth += 1
+            elif b == ord('}'):
+                depth -= 1
+                if depth == 0:
+                    json_str = json_bytes[:i + 1].decode('utf-8')
+                    break
+        else:
+            return None
+        parsed = json.loads(json_str)
+        runs = parsed['attributedString']['runs']
+        # runs alternates: word, attr_index, word, attr_index, ...
+        words = [runs[i] for i in range(0, len(runs), 2)]
+        return "".join(words)
+    except Exception:
+        return None
+
+
 def get_all_memos(conn):
     """
     Query wanted rows in the table ZCLOUDRECORDING
@@ -148,8 +182,9 @@ def main():
         duration_str = str(timedelta(seconds=row[1]))
         duration_str = duration_str[:duration_str.rfind(".") + 3] if "." in duration_str else duration_str + ".00"
         duration_str = "0" + duration_str if len(duration_str) == 10 else duration_str
-        label = row[2].encode('ascii', 'ignore').decode("ascii").replace("/", "_")
-        path_old = row[3] if row[3] else ""
+        raw_label = (row[2] or "").encode('ascii', 'ignore').decode("ascii").replace("/", "_").strip()
+        label = raw_label if raw_label else (os.path.splitext(os.path.basename(row[3]))[0] if row[3] else "untitled")
+        path_old = os.path.join(os.path.dirname(args.db_path), row[3]) if row[3] else ""
         if path_old:
             path_new = label + path_old[path_old.rfind("."):]
             path_new = date.strftime(args.date_in_name_format) + path_new if args.date_in_name else path_new
@@ -192,6 +227,12 @@ def main():
                 copyfile(path_old, path_new)
                 mod_time = time.mktime(date.timetuple())
                 os.utime(path_new, (mod_time, mod_time))
+                transcript = extract_transcription(path_old)
+                if transcript:
+                    txt_path = os.path.splitext(path_new)[0] + ".txt"
+                    with open(txt_path, 'w', encoding='utf-8') as tf:
+                        tf.write(transcript)
+                    os.utime(txt_path, (mod_time, mod_time))
                 print(body_row((date_str, duration_str, path_old_short, path_new_short, "Exported!")))
 
             # skip this memo if desired
